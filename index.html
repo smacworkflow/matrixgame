@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Matrix — Guess the Entry</title>
+<style>
+  :root{
+    --bg:#faf8f2; --panel:#ffffff; --ink:#1b2a4a; --ink-soft:#5a6a8a; --line:#d8d4c8;
+    --accent:#d98e2b; --accent-soft:#f3dbb4; --red:#b5455a; --green:#3d7a52;
+    --tint-tl:#eef1f4; --tint-tr:#faf3e4; --tint-bl:#f7eef0; --tint-br:#eef1f6;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; padding:22px 26px 40px;}
+  .title{font-weight:800; letter-spacing:.22em; font-size:20px; text-transform:uppercase;}
+  .title-bar{width:64px;height:4px;background:var(--accent);margin:6px 0 8px;}
+  .subtitle{font-family:Georgia,serif; font-style:italic; color:var(--ink-soft); font-size:14.5px; max-width:980px; line-height:1.55;}
+  .subtitle b{color:var(--ink); font-style:normal; font-family:system-ui,sans-serif; font-size:13px;}
+  .hud{display:flex; gap:26px; align-items:baseline; margin:16px 0 4px; flex-wrap:wrap;}
+  .hud .stat{font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft);}
+  .hud .stat b{color:var(--ink); font-size:17px; letter-spacing:0; margin-left:6px;}
+  .hud .toggle{margin-left:auto; font-size:12.5px; color:var(--ink-soft); display:flex; gap:14px; align-items:center;}
+  .hud label{cursor:pointer; user-select:none;}
+  .wrap{display:flex; gap:22px; align-items:flex-start; margin-top:10px;}
+  .chart-box{flex:1 1 640px; min-width:520px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 8px 4px; box-shadow:0 1px 4px rgba(27,42,74,.06);}
+  svg{display:block; width:100%; height:auto; cursor:crosshair;}
+  svg.locked{cursor:default;}
+  .side{flex:0 0 330px; display:flex; flex-direction:column; gap:14px;}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:18px; box-shadow:0 1px 4px rgba(27,42,74,.06);}
+  .card .kicker{font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--accent); font-weight:700;}
+  .card h2{font-size:24px; margin:6px 0 2px; letter-spacing:.01em;}
+  .card .yr{font-family:Georgia,serif; font-style:italic; color:var(--ink-soft); font-size:15px;}
+  .card .hint{margin-top:10px; font-size:14px; line-height:1.5; color:var(--ink);}
+  .card .tagline{margin-top:8px; font-size:11.5px; color:var(--ink-soft);}
+  .stage-banner{margin-top:12px; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink); background:var(--accent-soft); border-radius:5px; padding:7px 10px;}
+  .guess-readout{font-size:13px; color:var(--ink-soft); min-height:20px; margin-top:10px;}
+  .guess-readout b{color:var(--ink);}
+  button{font-family:inherit; font-size:14px; font-weight:700; letter-spacing:.05em; padding:11px 18px; border-radius:6px; border:none; cursor:pointer; width:100%;}
+  .btn-primary{background:var(--ink); color:#fff; margin-top:10px;}
+  .btn-primary:disabled{background:#b8bfcc; cursor:not-allowed;}
+  .btn-primary:hover:not(:disabled){background:#2a3d63;}
+  .btn-ghost{background:transparent; color:var(--ink-soft); border:1px solid var(--line); margin-top:8px;}
+  .btn-ghost:hover{color:var(--ink);}
+  .result{display:none;}
+  .result.show{display:block;}
+  .score-line{font-size:15px; margin-bottom:6px;}
+  .score-line b{font-size:20px;}
+  .score-good{color:var(--green);} .score-bad{color:var(--red);} .score-mid{color:var(--accent);}
+  .truth-note{font-size:13.5px; line-height:1.5; color:var(--ink); border-top:1px solid var(--line); margin-top:10px; padding-top:10px;}
+  .truth-note .actual{font-size:12.5px; color:var(--ink-soft); margin-top:6px;}
+  .foot{margin-top:16px; font-family:Georgia,serif; font-style:italic; font-size:12px; color:var(--ink-soft); line-height:1.6; max-width:1100px;}
+  .endcard h2{margin-bottom:8px;}
+  .endcard p{font-size:14px; line-height:1.55; color:var(--ink-soft);}
+  @media (max-width:900px){ .wrap{flex-direction:column;} .chart-box{min-width:0; width:100%;} .side{flex:1 1 auto; width:100%;} }
+  .pulse{animation:pulse 1.2s ease-out;}
+  @keyframes pulse{0%{r:26; opacity:0;} 60%{opacity:.9;} 100%{r:7; opacity:1;}}
+</style>
+</head>
+<body>
+
+<div class="title">The Matrix, Unpopulated</div>
+<div class="title-bar"></div>
+<div class="subtitle">a guessing game · you're shown a company at a moment in time, and you guess where it landed — twice.
+<br><b>x-axis</b> — the company's valuation multiple at that time, divided by the S&amp;P 500's multiple <i>at that same time</i>. Example: a stock at 40x forward earnings while the S&amp;P 500 trades at 20x plots at <b>2x</b>; a stock at 10x against the same 20x market plots at <b>0.5x</b>. The dashed 1x line = priced exactly like the market of its day.
+<br><b>y-axis</b> — the stock's annualized return versus the S&amp;P 500 over the <b>next 5 years</b>, and then over the <b>next 10 years</b>, from that entry date.
+<br><b>how to play</b> — each card gets two guesses. <b>Guess 1:</b> click where you think it landed over the next <b>5 years</b>, and lock it in — the 5-year answer is revealed. <b>Guess 2:</b> with that answer on the board, click again for the <b>10-year</b> window. Each guess is scored out of 100 on closeness. Worked example: dealt <i>"MegaCo, 1998,"</i> your first click is MegaCo's 1998→2003 result (say you guess 2x · −10%/yr); after the reveal, your second click is its 1998→2008 result — same valuation, but did five more years redeem it or bury it? Recent entries where 10 years haven't elapsed are single-guess rounds.</div>
+
+<div class="hud">
+  <div class="stat">Round <b id="hud-round">1</b></div>
+  <div class="stat">Score <b id="hud-score">0</b></div>
+  <div class="stat">Quadrant streak <b id="hud-streak">0</b></div>
+  <div class="stat">Cards left <b id="hud-left">–</b></div>
+  <div class="toggle">
+    <label><input type="checkbox" id="opt-crypto"> include crypto</label>
+    <label><input type="checkbox" id="opt-history" checked> show past rounds</label>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="chart-box"><svg id="chart" viewBox="0 0 920 640" xmlns="http://www.w3.org/2000/svg"></svg></div>
+
+  <div class="side">
+    <div class="card" id="prompt-card">
+      <div class="kicker" id="card-kicker">Where does it land?</div>
+      <h2 id="card-name">—</h2>
+      <div class="yr" id="card-yr"></div>
+      <div class="hint" id="card-hint"></div>
+      <div class="tagline" id="card-tag"></div>
+      <div class="stage-banner" id="stage-banner">Guess 1 of 2 — the next 5 years</div>
+      <div class="guess-readout" id="readout">Click the chart to place your guess.</div>
+      <button class="btn-primary" id="btn-lock" disabled>Lock in guess</button>
+    </div>
+
+    <div class="card result" id="result-card">
+      <div class="score-line" id="score-line"></div>
+      <div class="score-line" style="font-size:13px;" id="quad-line"></div>
+      <div class="truth-note" id="truth-block">
+        <span id="truth-note"></span>
+        <div class="actual" id="truth-actual"></div>
+      </div>
+      <button class="btn-primary" id="btn-next">Next card →</button>
+    </div>
+
+    <div class="card endcard result" id="end-card">
+      <h2>Deck complete</h2>
+      <p id="end-summary"></p>
+      <button class="btn-primary" id="btn-restart">Shuffle &amp; play again</button>
+    </div>
+
+    <button class="btn-ghost" id="btn-skip">Skip this card</button>
+  </div>
+</div>
+
+<div class="foot">
+  values are approximate reconstructions, matched metric-for-metric where earnings exist (NTM P/E vs. S&amp;P NTM P/E; EV/sales vs. market otherwise) · windows: 5 and 10 years forward from entry, annualized · the 10-year guess is skipped where the window hasn't elapsed · * = 5-year window still completing, measured to today · outcomes are measured to buyout/delisting where the ticker died inside a window; total losses pinned at −65%/yr, off-scale winners at +65 · ◆ = crypto, measured on fee/usage multiples · IPO-class entries priced from day-one close · this is a game, not investment advice
+</div>
+
+<script>
+"use strict";
+// ============================== DATA ==============================
+// x: entry valuation vs contemporaneous market (1 = market multiple)
+// r5: annualized excess return vs S&P over the next 5 years, %/yr (pinned at ±65)
+// r10: same over the next 10 years; omitted where the window hasn't elapsed
+// h: neutral one-liner  m: post-reveal note
+// t: 'c' crypto · 'i' IPO-class · 'b' basket   p: 5-yr window still completing (measured to today)
+const DATA = [
+// ---- flagship entries ----
+{n:"Apple", yr:"2003", x:0.38, r5:65, r10:40, h:"Maker of Macintosh computers; launched a music player called the iPod two years ago.", m:"The Street saw a fading niche PC maker at a deep discount. The iPod ramp made the first five years off-scale (+65 pinned); the iPhone made the ten-year number legendary."},
+{n:"Meta", yr:"2022", x:0.45, r5:58, p:1, h:"Operator of Facebook, Instagram, and WhatsApp.", m:"Bought mid-metaverse-panic at half the market multiple, 'Year of Efficiency' plus the AI capex cycle produced one of the great large-cap rebounds — ~7x off the low so far."},
+{n:"Nvidia", yr:"2015", x:1.35, r5:65, r10:55, h:"Designer of graphics chips, mostly for PC gaming.", m:"Datacenter was a rounding error then; CUDA quietly became the substrate of the AI boom. Both windows are essentially off the chart. The modest premium was irrelevant."},
+{n:"Nvidia", yr:"2023", x:1.9, r5:65, p:1, h:"Designer of the GPUs used to train AI models.", m:"Post-ChatGPT skeptics said the AI trade was priced in at ~2x the market. Roughly +85%/yr over the index since — pinned at the ceiling. Expensive and correct."},
+{n:"Tesla", yr:"2019", x:5.0, r5:55, h:"Electric-car maker ramping production of the Model 3.", m:"Amid production hell and bankruptcy chatter it still cost 5x the market on forward numbers — then rose ~14x in five years through the 2021 mania and its aftermath."},
+{n:"Palantir", yr:"2020", t:"i", x:4.0, r5:62, h:"Data-analytics software house serving governments and large enterprises, newly public via direct listing.", m:"Never profitable at listing, priced at 4x the market on sales — became a retail cult stock, then an AI flagship. ~18x in its first five years."},
+{n:"General Electric", yr:"2020", x:0.5, r5:28, h:"Industrial conglomerate: jet engines, power turbines, healthcare equipment.", m:"Covid grounded its aviation cash cow and priced it for the end. Culp's turnaround and the three-way breakup (Aerospace, Vernova, HealthCare) worked spectacularly within the five-year window."},
+{n:"Netflix", yr:"2022", x:0.95, r5:38, p:1, h:"Subscription streaming-video service.", m:"Its first subscriber loss in a decade had cut the stock 75%, to a market multiple. The ads tier and password crackdown restored growth; ~6x so far."},
+{n:"Philip Morris", yr:"2000", x:0.25, r5:30, r10:22, h:"Cigarette maker; owner of the Marlboro brand.", m:"Litigation panic priced it at a quarter of the market multiple with a double-digit yield. Both windows crushed the index — the classic sin-stock entry, and it barely mattered that the market itself went nowhere."},
+{n:"Microsoft", yr:"2013", x:0.85, r5:18, r10:17, h:"Maker of Windows and Office; Ballmer's final year as CEO.", m:"'Dead money' at a discount to the market. Nadella and Azure re-rated it steadily through both windows into the world's most valuable company."},
+{n:"Apple", yr:"2013", x:0.65, r5:15, r10:18, h:"Maker of the iPhone, iPad, and Mac.", m:"Post-Jobs growth doubts left it at ~0.65x the market. Buybacks plus the services narrative drove a huge re-rating that actually accelerated in the second five years."},
+{n:"IBM", yr:"2023", x:0.78, r5:10, p:1, h:"Enterprise IT services, software, and hybrid-cloud company.", m:"After a decade of decline it sat below the market multiple; an AI re-rating finally let it beat the index."},
+{n:"Alphabet (Google)", yr:"2004", t:"i", x:2.9, r5:50, r10:20, h:"Web-search company going public via Dutch auction.", m:"Critics called ~3x the market dot-com déjà vu. The first five years were a ~9x moonshot; even the crisis-scarred ten-year number crushed the index."},
+{n:"Meta (Facebook)", yr:"2012", t:"i", x:3.1, r5:20, r10:4, h:"Social-network company going public.", m:"A botched IPO and doubt about mobile monetization — at 3x the market. Mobile ads made the five-year window huge; the 2022 metaverse crash landed the ten-year number, measured trough-to-trough, at merely decent."},
+{n:"Amazon", yr:"2015", x:4.5, r5:48, r10:17, h:"Online retailer with a young cloud-computing division (AWS).", m:"AWS financials had just been disclosed. Its margins revealed what the model really was: a monster five years, and a still-excellent ten."},
+{n:"Netflix", yr:"2011", x:5.5, r5:8, r10:17, h:"DVD-by-mail rental service with a growing streaming side.", m:"Priced like a tech darling mid-Qwikster fiasco. The five-year window had to digest a 75% crash first; by year ten, streaming had won everything."},
+{n:"Amazon", yr:"1999", x:8.0, r5:-17, r10:-1, h:"Online bookseller expanding into general e-commerce.", m:"Peak dot-com pricing ('Amazon.bomb', said Barron's). Fell 93% — five years in you were still deeply underwater; by year ten you'd almost caught the index. The full redemption took decade two."},
+{n:"Nifty Fifty basket", yr:"1972", t:"b", x:2.1, r5:-7, r10:-3, h:"Basket of America's fifty premier growth companies of the era.", m:"'One-decision stocks' at ~2x the market. Massacred in '73–74; still behind at year ten. Held ~25 years the basket roughly matched the index — quality eventually outran price, but on a generational clock."},
+{n:"Microsoft", yr:"2000", x:2.6, r5:-13, r10:-7, h:"Maker of Windows and Office; the dominant PC software company.", m:"The most valuable company on earth, mid-antitrust trial, at the bull-market peak. Both windows negative — 14 years underwater. The Azure redemption arrived only in decade three."},
+{n:"Coca-Cola", yr:"1998", x:2.3, r5:-10, r10:-6, h:"The world's largest soft-drink company.", m:"Buffett's crown jewel at ~45x earnings vs. the market's ~20x. Earnings kept growing; the multiple mean-reverted for 15 years. Both windows lagged — quality, mispriced."},
+{n:"Intel", yr:"2000", x:1.9, r5:-19, r10:-11, h:"Dominant maker of PC microprocessors.", m:"The toll booth of the PC internet, bought at the top of the cycle. It didn't reclaim its 2000 price for over two decades."},
+{n:"Altria", yr:"2017", x:1.2, r5:-14, h:"US cigarette maker; owner of Marlboro domestically.", m:"The best-performing stock in S&P history had become a premium bond-proxy. The Juul writedown and rising rates hit hard; the big dividend only partly compensated."},
+{n:"IBM", yr:"2013", x:0.6, r5:-15, r10:-11, h:"Enterprise hardware, software, and services company.", m:"Buffett's big new position: a buyback machine promising $20 EPS. Financial engineering isn't growth; cheap got cheaper across both windows."},
+{n:"Intel", yr:"2021", x:0.55, r5:-26, h:"Maker of PC and server chips.", m:"The cheapest big-cap semi, with a returning-hero CEO promising a foundry renaissance. It missed AI entirely and cut the dividend. The discount was information."},
+{n:"General Electric", yr:"2017", x:0.8, r5:-34, h:"Industrial conglomerate: power, aviation, healthcare, finance.", m:"A storied 'quality industrial' at a discount as Immelt exited. Power imploded, the dividend was slashed twice, the stock fell ~80% inside the window. (The famous breakup rally came later — after this clock ran out.)"},
+{n:"Airbnb", yr:"2020", t:"i", x:3.8, r5:-16, h:"Home-sharing travel marketplace, newly public.", m:"Doubled on day one into a covid-reopening story. A fine business whose day-one price embedded a decade of perfection; still below the first close five years on."},
+{n:"Cisco", yr:"2000", x:4.8, r5:-24, r10:-11, h:"Maker of the networking equipment that runs the internet.", m:"Briefly the most valuable company in the world at ~5x the market. Earnings tripled over the decades and the price never followed from that level."},
+{n:"Snowflake", yr:"2020", t:"i", x:9.0, r5:-17, h:"Cloud data-warehouse software company, newly public.", m:"The hottest software IPO ever — even Berkshire took an allocation. ~60x sales needed everything to go right. It mostly did, and the stock still sat below the day-one close at year five."},
+{n:"Zoom", yr:"2020", x:6.5, r5:-46, h:"Video-conferencing software company.", m:"The verb of the pandemic, growing 300%+. Pulled-forward demand plus no moat equals a round trip: down ~85% inside five years."},
+{n:"UiPath", yr:"2021", t:"i", x:8.0, r5:-44, h:"Robotic-process-automation software company, newly public.", m:"'The future of work' at 2021 prices. Growth decelerated almost immediately; a textbook vintage-2021 markdown."},
+{n:"Rivian", yr:"2021", t:"i", x:11, r5:-48, p:1, h:"Electric-truck startup, newly public.", m:"Worth $100B+ on day one — more than Ford or GM — on roughly zero revenue. Cash burn met the end of free money; down ~85%."},
+{n:"General Electric", yr:"2000", x:1.9, r5:-6, r10:-10, h:"America's flagship conglomerate: jet engines to NBC to GE Capital.", m:"Welch handed over 'the greatest company in America' at peak prestige and ~2x the market. The earnings were managed; the ten-year window ends with GE Capital nearly sinking the whole ship in 2009."},
+// ---- crypto (toggle) ----
+{n:"Ethereum", yr:"2016", t:"c", x:10, r5:65, r10:65, h:"Smart-contract blockchain platform, about a year old.", m:"Pure narrative, no cash flows — ~240x at year five, ~400x at year ten. Both windows pinned at the ceiling."},
+{n:"Solana", yr:"2020", t:"c", x:9.5, r5:65, h:"New high-throughput blockchain; almost nobody uses it yet.", m:"From under $1 through the FTX collapse and back to ~$180 inside five years: several hundred-fold. Pinned at the ceiling."},
+{n:"Ethereum", yr:"2021", t:"c", x:3.0, r5:-15, p:1, h:"The leading smart-contract blockchain.", m:"Bought at NFT-mania peak with gas fees at all-time highs: still below that peak years later while the index compounded."},
+// ---- Nifty Fifty singles, 1972 ----
+{n:"Coca-Cola", yr:"1972", x:2.4, r5:-9, r10:-7, h:"Soft-drink giant.", m:"~46x earnings in the 'one-decision' era. Both windows lost to the index. (The great redemption run came in the '80s — after this clock ran out.)"},
+{n:"McDonald's", yr:"1972", x:3.7, r5:-7, r10:-2, h:"Fast-food hamburger chain.", m:"~70x earnings for the fastest-growing restaurant concept in history. It grew earnings straight through the crash — and still needed until the '80s to fully redeem the price."},
+{n:"Disney", yr:"1972", x:4.0, r5:-14, r10:-9, h:"Film studio and theme-park operator; Walt Disney World has just opened.", m:"~75x earnings, then a ~70% crash in '73–74. Both windows deeply negative. Magic kingdom, tragic multiple."},
+{n:"Polaroid", yr:"1972", x:4.9, r5:-25, r10:-21, h:"Instant-camera maker; the SX-70 is about to launch.", m:"~90x earnings for the Apple of its day. Multiple compression alone did this — digital photography and bankruptcy came decades later."},
+{n:"Avon", yr:"1972", x:3.2, r5:-20, r10:-15, h:"Door-to-door cosmetics company.", m:"~60x earnings. From $140 to $18 in two years; the archetypal Nifty Fifty casualty never recovered the price."},
+{n:"Xerox", yr:"1972", x:2.4, r5:-16, r10:-13, h:"Photocopier company; its name is a verb.", m:"The copier monopoly at 45x. Competition arrived (Canon), the multiple left, and it never came back."},
+{n:"IBM", yr:"1972", x:1.9, r5:-6, r10:-4, h:"Mainframe computer maker; essentially the computer industry.", m:"A modest premium by Nifty Fifty standards — cheaper in, softer landing than the fifty's high-fliers, but still behind the index in both windows."},
+{n:"Johnson & Johnson", yr:"1972", x:3.0, r5:-8, r10:-5, h:"Healthcare products company, from Band-Aids to pharmaceuticals.", m:"~57x earnings for the safest company in America. Even flawless execution lagged for a decade; the redemption took half a century."},
+{n:"Eli Lilly", yr:"1972", x:2.2, r5:-5, r10:-3, h:"Pharmaceutical maker.", m:"Premier pharma at ~40x: both windows behind the index. (The GLP-1 vindication arrived fifty years later.)"},
+{n:"Merck", yr:"1972", x:2.3, r5:-5, r10:-3, h:"Pharmaceutical maker.", m:"~43x earnings. The business delivered; the entry price still cost you both windows."},
+{n:"Eastman Kodak", yr:"1972", x:2.3, r5:-11, r10:-8, h:"Film and camera company; owns photography itself.", m:"The multiple compressed in these windows; the technology died decades later. Two separate disasters, same shareholder."},
+{n:"Sears", yr:"1972", x:1.6, r5:-8, r10:-9, h:"America's largest retailer; the Sears Tower is going up.", m:"Peak institution, start of a fifty-year decline that was already visible in both windows."},
+// ---- pre-1972 ----
+{n:"IBM", yr:"1962", x:2.2, r5:10, r10:8, h:"Leading maker of business computers.", m:"A big premium for the obvious leader — then the System/360 bet paid through both windows. Expensive and right."},
+{n:"Xerox", yr:"1962", x:3.0, r5:30, r10:20, h:"Maker of the new 914 office copier.", m:"Wildly expensive by 1962 standards; a ~10x anyway. One of the great growth-stock runs of the 1960s."},
+{n:"General Motors", yr:"1965", x:0.9, r5:-6, r10:-5, h:"The world's largest automaker; half the US car market.", m:"The bluest chip in America at a market multiple. Peak dominance is a sell signal more often than a buy."},
+{n:"AT&T", yr:"1957", x:1.0, r5:0, r10:-1, h:"The national telephone monopoly; the original widows-and-orphans stock.", m:"Safe, steady, and index-like — which is exactly what it was priced for."},
+{n:"American Express", yr:"1964", x:0.7, r5:12, r10:8, h:"Charge-card and travelers-cheque company.", m:"The salad-oil scandal had it at a discount; the franchise was untouched. A young Buffett was buying — both windows beat the index."},
+// ---- 70s / 80s ----
+{n:"Washington Post", yr:"1973", x:0.4, r5:8, r10:12, h:"Newspaper and media publisher (the Post, Newsweek, TV stations).", m:"A bear market priced the whole company below its asset value. Buffett's textbook purchase — and the ten-year number was even better than the five."},
+{n:"GEICO", yr:"1976", x:0.3, r5:40, r10:25, h:"Direct-to-consumer auto insurer.", m:"Near-bankrupt after underwriting disasters, down ~95%. The low-cost model was intact under the mess — one of the great distressed entries ever."},
+{n:"Walmart", yr:"1980", x:2.0, r5:30, r10:28, h:"Discount retailer concentrated in the American South.", m:"Twice the market multiple, and skeptics said it couldn't scale beyond the South. ~30%/yr over the index for a decade straight."},
+{n:"Home Depot", yr:"1985", x:2.5, r5:30, r10:22, h:"Young warehouse-format home-improvement chain.", m:"Premium-priced, and one of the best-performing US stocks of the next 15 years anyway."},
+{n:"Microsoft", yr:"1986", t:"i", x:1.8, r5:40, r10:35, h:"PC software company (MS-DOS, a new product called Windows), going public.", m:"Roughly 100x within the ten-year window. The IPO premium was noise."},
+{n:"Coca-Cola", yr:"1988", x:1.25, r5:15, r10:12, h:"Soft-drink giant.", m:"Post-crash at a modest premium, Buffett built a quarter of his portfolio in it. A monster decade — the multiple-compression bill only arrived after 1998."},
+// ---- 90s ----
+{n:"Intel", yr:"1993", x:0.6, r5:14, r10:11, h:"Maker of PC microprocessors; the Pentium is about to ship.", m:"Priced as a cyclical commodity business, it beat the index in both windows on the PC boom — the give-back came in the decades after."},
+{n:"Cisco", yr:"1995", x:1.9, r5:65, r10:15, h:"Maker of routers that connect computer networks.", m:"A ~35x rocket into the bubble made the five-year window off-scale (pinned). The ten-year window kept a healthy edge even after a 90% crash. Entry year mattered enormously."},
+{n:"Dell", yr:"1996", x:1.0, r5:65, r10:29, h:"Direct-to-consumer PC assembler.", m:"'PCs are a commodity' priced it at a market multiple. A ~25x in five years (pinned at the ceiling); still ~+29/yr at ten."},
+{n:"Nike", yr:"1996", x:1.4, r5:-14, r10:-4, h:"Athletic footwear and apparel brand; peak Jordan era.", m:"Great brand, full price, then the Asian crisis and sneaker fatigue. Underwater both windows from peak-Jordan pricing."},
+{n:"Apple", yr:"1997", x:0.25, r5:18, r10:41, h:"Maker of Macintosh computers.", m:"Ninety days from bankruptcy by its own CEO's later admission. Five years bought survival and the iPod; ten years bought the iPhone. The greatest deep-value tech entry ever."},
+{n:"Ford", yr:"1999", x:0.6, r5:-9, r10:-12, h:"One of Detroit's Big Three automakers.", m:"Cheap, huge, profitable old-economy while dot-coms soared — and cheap for a reason. The ten-year window ends in the 2009 auto apocalypse."},
+// ---- dot-com peak ----
+{n:"Oracle", yr:"2000", x:4.0, r5:-20, r10:-5, h:"Database software company.", m:"The database layer of the internet buildout: real earnings, still crushed in the five-year window. Partial repair by year ten; full redemption took the AI era."},
+{n:"Sun Microsystems", yr:"2000", x:6.0, r5:-39, r10:-28, h:"Maker of servers and workstations for internet companies.", m:"'We're the dot in dot-com.' Its own CEO later asked buyers at 10x revenues: 'What were you thinking?' Acquired by Oracle in 2010 at ~4% of the peak."},
+{n:"Qualcomm", yr:"2000", x:5.0, r5:-17, r10:-9, h:"Wireless-technology and chip company; owner of the CDMA patents.", m:"Up 2,600% in 1999. The technology thesis was right — every phone did use its patents — and both windows still lost badly."},
+{n:"Yahoo!", yr:"2000", x:12, r5:-20, r10:-18, h:"Web portal: search directory, email, news.", m:"The front page of the internet, worth more than Disney and News Corp combined. Traffic didn't equal moat; it never came back."},
+{n:"AOL", yr:"1999", x:8.0, r5:-25, r10:-22, h:"Dial-up internet service and media portal.", m:"About to buy Time Warner with its own inflated stock — the merger destroyed ~$200B and rang the bell at the top."},
+{n:"Lucent", yr:"1999", x:3.0, r5:-47, r10:-27, h:"Telecom-equipment maker spun out of AT&T; home of Bell Labs.", m:"The most widely held stock in America vendor-financed its own customers' bubble and collapsed 95%+ inside the five-year window."},
+{n:"EMC", yr:"2000", x:6.0, r5:-32, r10:-15, h:"Data-storage hardware maker.", m:"The best-performing S&P stock of the 1990s. The storage was needed; the multiple wasn't survivable."},
+{n:"JDS Uniphase", yr:"2000", x:15, r5:-55, r10:-40, h:"Maker of fiber-optic components.", m:"Picks-and-shovels of the bandwidth boom. A then-record $45B writedown; down ~99% inside the first window."},
+{n:"Enron", yr:"2000", x:2.5, r5:-65, r10:-65, h:"Energy-trading and pipeline company.", m:"'America's Most Innovative Company' six years running, per Fortune. The earnings were fiction. Zero within two years. (Pinned: total loss.)"},
+{n:"WorldCom", yr:"1999", x:1.5, r5:-65, r10:-65, h:"Long-distance and internet-backbone telecom.", m:"Looked reasonably priced against its 'growth' — an $11B accounting fraud. Bankrupt by 2002. Cheap-looking numbers can be fake numbers. (Pinned: total loss.)"},
+{n:"Motorola", yr:"2000", x:2.0, r5:-22, r10:-18, h:"Mobile-phone and semiconductor maker.", m:"Handset royalty of the StarTAC era lost the war it had invented; the Razr was a dead-cat bounce inside the ten-year window."},
+{n:"Micron", yr:"2000", x:2.0, r5:-32, r10:-21, h:"Memory-chip maker.", m:"Commodity semis bought at peak cycle: the double penalty, in both windows."},
+{n:"Texas Instruments", yr:"1999", x:3.0, r5:-14, r10:-5, h:"Maker of analog chips and signal processors for cellphones.", m:"Survived and thrived as a business; the bubble-era entry price still cost both windows."},
+{n:"Adobe", yr:"2000", x:2.5, r5:-6, r10:6, h:"Creative-software maker (Photoshop, PDF).", m:"A rough five years from bubble prices — then one of the few 2000-peak entries whose ten-year window actually beat the index."},
+{n:"Walmart", yr:"2000", x:1.5, r5:-4, r10:0, h:"The world's largest retailer.", m:"~38x earnings after a monster 1990s run. Earnings doubled over the decade; the stock went sideways. Compression ate exactly all of it."},
+{n:"Home Depot", yr:"2000", x:2.2, r5:-9, r10:-8, h:"Home-improvement retail chain.", m:"~55x earnings bought a decade of dead money despite a perfectly good business."},
+{n:"Costco", yr:"2000", x:1.5, r5:-4, r10:2, h:"Membership warehouse retailer.", m:"A soft five years digesting the multiple, then back ahead of the index by year ten. The model was that good."},
+// ---- post-crash 2000s ----
+{n:"Amazon", yr:"2001", x:1.5, r5:42, r10:41, h:"Online retailer.", m:"Down ~90% with solvency openly questioned and bonds at distressed levels. The infrastructure survived; both windows were ~+40/yr over the index."},
+{n:"Priceline (Booking)", yr:"2003", x:0.8, r5:38, r10:41, h:"Name-your-own-price online travel site.", m:"A dot-com punchline left for dead below a market multiple. Became Booking Holdings — arguably the best stock of the 2000s, and the ten-year window was even better than the five."},
+{n:"Netflix", yr:"2002", t:"i", x:1.0, r5:12, r10:19, h:"DVD-by-mail rental service, going public.", m:"IPO'd in the rubble of the crash at a market multiple while Blockbuster loomed with 9,000 stores. Blockbuster declined to buy it for $50M."},
+{n:"Netflix", yr:"2004", x:1.2, r5:21, r10:30, h:"DVD-by-mail rental service.", m:"Blockbuster had just launched a copycat and a price war. Netflix won the war, then invented streaming — the second five years were better than the first."},
+{n:"Blockbuster", yr:"2004", x:0.5, r5:-42, r10:-65, h:"Video-rental chain with 9,000 stores.", m:"Massive cash flow at half the market multiple — the 'value' side of the Netflix war. Zero by 2010 (ten-year window pinned: total loss)."},
+{n:"Alphabet (Google)", yr:"2008", x:1.4, r5:15, r10:10, h:"Web-search and online-advertising company.", m:"Post-crisis 'growth is decelerating' doubts. Search kept compounding through both windows anyway."},
+{n:"Chipotle", yr:"2006", t:"i", x:2.5, r5:43, r10:17, h:"Fast-casual burrito chain spun out of McDonald's, going public.", m:"Doubled on day one. Unit economics this good justified the pop: ~6x in five years, and still a big ten-year edge."},
+{n:"Mastercard", yr:"2006", t:"i", x:1.2, r5:44, r10:28, h:"Card-payments network, going public.", m:"Priced modestly amid litigation fears: a toll booth on global commerce at a market-ish multiple. The great quiet compounder, in both windows."},
+{n:"Monster Beverage", yr:"2005", x:1.5, r5:39, r10:26, h:"Beverage maker (formerly Hansen's natural sodas) riding a new product: energy drinks.", m:"One of the best S&P stocks of its era. Distribution + caffeine, through both windows."},
+{n:"ExxonMobil", yr:"2007", x:0.75, r5:0, r10:-6, h:"The world's largest oil company.", m:"Below the market multiple, but oil was $90 headed to $147 — peak-commodity earnings flattered the 'cheapness.' Flat five years, negative ten."},
+{n:"Citigroup", yr:"2006", x:0.8, r5:-40, r10:-28, h:"Global banking conglomerate.", m:"Cheap on 'normalized' earnings that weren't normal — they were levered. 2008 took ~95% inside the five-year window."},
+{n:"AIG", yr:"2006", x:0.85, r5:-45, r10:-30, h:"Global insurance giant.", m:"AAA-rated steady compounder, said the models. One London derivatives desk vaporized a century of franchise within three years."},
+{n:"Lehman Brothers", yr:"2007", x:0.7, r5:-65, r10:-65, h:"158-year-old investment bank.", m:"Traded below book value — because the book was wrong. Zero within eighteen months. (Pinned: total loss.)"},
+{n:"Countrywide", yr:"2005", x:0.5, r5:-35, r10:-22, h:"America's largest mortgage lender.", m:"Single-digit P/E, founder on magazine covers. Shotgun-sold to Bank of America at ~90% down inside three years; the BAC shares recovered only slightly by year ten."},
+{n:"Fannie Mae", yr:"2000", x:0.7, r5:0, r10:-33, h:"Government-sponsored buyer and guarantor of mortgages.", m:"Grew EPS 15% a year like clockwork — and the five-year window looked fine. Then the accounting scandal and 2008 conservatorship wiped shareholders in the second half. The clockwork was the red flag."},
+{n:"Sears Holdings", yr:"2005", x:1.0, r5:-11, r10:-22, h:"Retailer formed by merging Kmart and Sears.", m:"A hedge-fund legend's vehicle, called 'the next Berkshire.' It was the next Sears — and it got worse every year. (Bankruptcy came in year 13.)"},
+{n:"Starbucks", yr:"2006", x:2.3, r5:-1, r10:5, h:"Coffeehouse chain opening a new store every four hours.", m:"Overexpansion met recession — a crash and full recovery inside the five-year window, then a solid decade as the turnaround compounded."},
+// ---- GFC-era entries ----
+{n:"American Express", yr:"2009", x:0.5, r5:37, r10:13, h:"Charge-card network and lender.", m:"March 2009: charge-offs spiking, stock down 80%, priced for a cardholder depression. A ~9x five-year rebound; the network survived, the panic price didn't."},
+{n:"JPMorgan", yr:"2009", x:0.65, r5:13, r10:9, h:"Large US bank.", m:"The least-broken big bank, still priced like the broken ones. The fortress balance sheet compounded out of the crisis through both windows."},
+{n:"Goldman Sachs", yr:"2009", x:0.6, r5:-2, r10:-3, h:"Investment bank.", m:"Post-Lehman pariah; Buffett took preferreds with warrants. It recovered — but post-crisis regulation capped the old returns, and it trailed a roaring index."},
+{n:"Starbucks", yr:"2009", x:0.8, r5:34, r10:20, h:"Coffeehouse chain.", m:"Closing 900 stores, brand declared 'over,' Schultz back. The turnaround playbook worked: ~8x in five years."},
+{n:"Ford", yr:"2009", x:0.3, r5:34, r10:3, h:"Detroit automaker.", m:"The only Big Three survivor without a bailout — a ~8x five-year rebound, then a lost second five as the easy recovery gains ran out. Heroic entries still need the business to keep compounding."},
+{n:"Home Depot", yr:"2009", x:0.9, r5:16, r10:14, h:"Home-improvement retailer.", m:"Housing had collapsed; earnings were depressed. Housing normalized, buybacks did the rest, in both windows."},
+{n:"Visa", yr:"2008", t:"i", x:1.5, r5:27, r10:18, h:"Card-payments network, going public.", m:"The largest IPO in US history, priced weeks before Lehman. Cash-to-card was a secular tide that ignored the cycle."},
+{n:"Salesforce", yr:"2009", x:3.0, r5:29, r10:20, h:"Cloud-based sales software ('software as a service').", m:"A big premium during a depression scare — and a discount to what the subscription model proved to be worth."},
+{n:"Booking (Priceline)", yr:"2009", x:0.9, r5:54, r10:22, h:"Online travel agency.", m:"Online travel in a global recession. Agency-model economics plus European hotels: a ~15x five-year window."},
+{n:"Intel", yr:"2009", x:0.8, r5:4, r10:2, h:"PC chip maker.", m:"Cheap, dominant, dividend-paying at the crisis bottom. Both windows modestly positive — the real decay (mobile, then AI) showed up after year ten."},
+{n:"Cisco", yr:"2011", x:0.6, r5:3, r10:1, h:"Networking-equipment maker.", m:"A decade after the bubble, below the market with net cash. The value case worked — barely — against a great bull market."},
+// ---- 2010s ----
+{n:"Domino's Pizza", yr:"2010", x:0.7, r5:42, r10:28, h:"Pizza delivery chain.", m:"It had just run ads admitting its pizza was terrible. Honesty plus a digital-ordering pivot: ~9x in five years, ~30x in ten — outrunning most of FAANG."},
+{n:"UnitedHealth", yr:"2010", x:0.7, r5:20, r10:15, h:"Health insurer.", m:"Obamacare had just passed; managed care was priced for margin destruction. The feared regulation entrenched the incumbents instead."},
+{n:"Best Buy", yr:"2012", x:0.35, r5:25, r10:11, h:"Consumer-electronics retailer.", m:"'Amazon's showroom,' obituary written. Price-matching plus store-within-store partnerships: the retail turnaround of the decade."},
+{n:"Tesla", yr:"2013", x:6.0, r5:18, r10:30, h:"Electric-car startup; the Model S just won Car of the Year.", m:"First of several times a 'ridiculous' Tesla multiple paid off — and the second five years (Model 3 scale, index inclusion) dwarfed the first."},
+{n:"ServiceNow", yr:"2013", x:8.0, r5:22, r10:18, h:"Cloud software for corporate IT workflows.", m:"Nosebleed sales multiples for ticketing software — which became a platform. The premium sustained through both windows."},
+{n:"Adobe", yr:"2013", x:1.6, r5:28, r10:16, h:"Creative-software maker moving customers from licenses to subscriptions.", m:"Revenue was optically shrinking and shareholders were furious. The subscription transition was a valuation cheat code."},
+{n:"Lockheed Martin", yr:"2013", x:0.7, r5:19, r10:9, h:"Defense contractor.", m:"Sequestration panic had defense 'in secular decline.' Budgets came back; the F-35 aged into a cash machine."},
+{n:"ExxonMobil", yr:"2013", x:0.7, r5:-12, r10:-6, h:"Oil supermajor.", m:"Berkshire had just bought in at a discount multiple. The shale glut and the 2014 crude collapse were around the corner; the 2022 boom only partly repaired year ten."},
+{n:"Verizon", yr:"2013", x:0.75, r5:-9, r10:-10, h:"US telecom carrier.", m:"Paid $130B for full control of Verizon Wireless; a discounted dividend aristocrat. Capital intensity plus price wars: telecom's lost decade."},
+{n:"Gilead", yr:"2015", x:0.5, r5:-16, r10:-10, h:"Biotech company with a newly launched hepatitis-C cure.", m:"Single-digit P/E because the cure shrinks its own market. The market was right about the cliff. Cheap on peak earnings is not cheap."},
+{n:"AMD", yr:"2015", x:0.3, r5:65, r10:39, h:"Designer of PC processors; Intel's smaller rival.", m:"A sub-$2 stock widely expected to go under. Zen architecture + Intel's stumbles: ~28x in five years (pinned), ~90x in ten. The decade's greatest left-for-dead entry."},
+{n:"Under Armour", yr:"2015", x:3.5, r5:-39, r10:-31, h:"Athletic-apparel brand.", m:"20 straight quarters of 25%+ growth, 'the next Nike,' at a fat premium. The streak broke in 2016; the stock never came back."},
+{n:"Walgreens", yr:"2015", x:1.0, r5:-24, r10:-31, h:"Drugstore chain.", m:"A defensive dividend aristocrat consolidating global pharmacy. Reimbursement pressure and Amazon fear ground it down ~85% into a 2025 private-equity exit (year-ten window measured to the buyout)."},
+{n:"Macy's", yr:"2015", x:0.6, r5:-43, r10:-27, h:"Department-store chain.", m:"Cheap, storied, and full of 'hidden real estate value,' said activists. The five-year window ends in the covid retail apocalypse; the real estate never saved it."},
+{n:"Disney", yr:"2015", x:1.2, r5:-11, r10:-13, h:"Media and theme-park conglomerate (ESPN, Pixar, Star Wars).", m:"Star Wars was back and parks boomed — but cord-cutting whispers around ESPN were the real story, and streaming never replaced the profits."},
+{n:"Costco", yr:"2015", x:1.6, r5:5, r10:8, h:"Membership warehouse retailer.", m:"A perpetual 'too expensive' stock at ~28x that kept being too expensive all the way up. Renewal rates are a moat multiple-haters ignore."},
+{n:"Chipotle", yr:"2015", x:2.2, r5:4, r10:4, h:"Fast-casual burrito chain.", m:"An E. coli outbreak cratered the stock and emptied the restaurants. The recovery took three years and a new CEO; from mid-crash prices, both windows modestly beat the index."},
+{n:"PayPal", yr:"2015", x:1.8, r5:24, r10:-7, h:"Online-payments company, freshly spun off from eBay.", m:"A spectacular five-year run to 2021 — then a full round trip. The ten-year number lands below the index. Same stock, opposite windows."},
+{n:"Fitbit", yr:"2015", t:"i", x:3.0, r5:-38, r10:-36, h:"Fitness-tracker maker, going public.", m:"'Step-counting is the future of health.' The Apple Watch existed. Sold to Google in 2021 at ~a quarter of the day-one close (ten-year window measured to the buyout)."},
+{n:"GoPro", yr:"2014", t:"i", x:4.0, r5:-45, r10:-40, h:"Action-camera maker, going public.", m:"Pitched as 'a media company.' It was a camera company. Phones got waterproof; down ~97%."},
+{n:"Valeant", yr:"2015", x:1.3, r5:-51, r10:-38, h:"Acquisitive specialty-pharmaceuticals company.", m:"The hedge-fund hotel: roll up pharma, cut R&D, raise prices. Scandal, accounting questions, -95% inside the five-year window. The smartest investors in the world owned it at the top."},
+{n:"AT&T", yr:"2016", x:0.7, r5:-18, r10:-13, h:"Telecom carrier, in the process of acquiring Time Warner.", m:"A discounted dividend giant becoming a media empire: paid a fortune, ran it badly, spun it out for less. The dividend didn't cover the damage."},
+{n:"Apple", yr:"2016", x:0.6, r5:28, r10:12, h:"Maker of the iPhone.", m:"'iPhone growth is over' was consensus near 10x earnings; Berkshire was buying. Services + buybacks: a ~6x five-year window, Buffett's best investment ever."},
+{n:"Broadcom", yr:"2016", x:0.9, r5:13, r10:23, h:"Acquisitive semiconductor company.", m:"A chip roll-up at a market-ish multiple that skeptics dismissed for its debt. Hock Tan's playbook, then AI networking: the second five years went vertical."},
+{n:"Caterpillar", yr:"2016", x:0.9, r5:14, r10:8, h:"Maker of construction and mining machinery.", m:"Four straight years of falling revenue as mining capex collapsed. Bought at the cycle bottom, both windows beat the index."},
+{n:"Shopify", yr:"2016", x:4.5, r5:65, r10:29, h:"E-commerce software for small merchants.", m:"'Amazon will crush them' was the standard objection to the sticker price. It armed the rebels instead: ~37x in five years (pinned), still ~+29/yr at ten even after the 2022 crash."},
+{n:"Kraft Heinz", yr:"2017", x:1.3, r5:-23, h:"Packaged-food giant (Kraft, Heinz, Oscar Mayer).", m:"3G's zero-based budgeting plus Buffett's capital, at a premium. You can't cost-cut your way to growth; a $15B writedown followed."},
+{n:"Snap", yr:"2017", t:"i", x:8.0, r5:-21, h:"Social app known for disappearing messages, going public.", m:"Instagram cloned Stories within months of the roadshow."},
+{n:"Twitter", yr:"2013", t:"i", x:6.0, r5:-19, r10:-10, h:"Short-message social network, going public.", m:"Monetization was 'coming.' It never really came. Musk's 2022 buyout at $54.20 roughly matched the day-one close from nine years earlier (ten-year window measured to the buyout) — dead money while the index tripled."},
+{n:"Spotify", yr:"2018", t:"i", x:2.5, r5:-13, h:"Music-streaming service, going public via direct listing.", m:"Its suppliers (the labels) held all the power, said skeptics — and five years in, the doubters were still winning. The vindication (podcasts, price hikes, ~4x) came just after the window closed."},
+{n:"Meta", yr:"2018", x:0.9, r5:4, h:"Operator of Facebook, Instagram, and WhatsApp.", m:"Cambridge Analytica had just caused the largest one-day market-cap loss in history. Scandals fade; network effects don't — though the 2022 crash sat right inside this window and ate most of the edge."},
+{n:"Boeing", yr:"2018", x:1.4, r5:-20, h:"Commercial-aircraft maker.", m:"Record deliveries, record buybacks, wide-moat industrial. The 737 MAX crashes revealed what the buybacks had papered over."},
+{n:"3M", yr:"2018", x:1.2, r5:-23, h:"Diversified industrial maker (Post-its to respirators).", m:"A century of dividend growth — and PFAS and earplug litigation compounding in the past. Litigation is a liability that compounds too."},
+{n:"Nvidia", yr:"2018", x:1.6, r5:60, h:"Graphics-chip designer.", m:"Crypto-mining demand had just evaporated and cut the stock in half. The crypto bust was noise; the datacenter was the signal. ~15x in five years."},
+{n:"Eli Lilly", yr:"2019", x:1.4, r5:32, h:"Pharmaceutical maker; a diabetes drug called tirzepatide is in trials.", m:"GLP-1s happened. A modest premium became the largest healthcare company ever: ~7x in five years."},
+{n:"Zoom", yr:"2019", t:"i", x:12, r5:-15, h:"Video-conferencing software company, going public.", m:"Unusually for 2019, actually profitable — but the price assumed a future without competition from free. A pandemic super-spike, then all the way back below the first close, inside one window."},
+// ---- 2020s ----
+{n:"ExxonMobil", yr:"2020", x:0.7, r5:16, h:"Oil supermajor.", m:"Oil went negative this year and Exxon was ejected from the Dow after 92 years. Peak pessimism; capital discipline plus the 2022 shock: ~4x with dividends in five years."},
+{n:"Chevron", yr:"2020", x:0.7, r5:7, h:"Oil supermajor.", m:"Covid cratered crude and dividend sustainability was openly questioned. The dividend held, the cycle turned, Buffett bought."},
+{n:"Disney", yr:"2020", x:1.5, r5:-12, h:"Media and theme-park conglomerate; Disney+ launched months ago.", m:"Parks shut, ships docked, but streaming signups exploded and re-rated the stock. Those subscribers were bought with profitless growth; the re-rating reversed."},
+{n:"Peloton", yr:"2020", x:6.0, r5:-58, h:"Maker of internet-connected exercise bikes with subscription classes.", m:"The pandemic's it-stock: a treadmill company priced as a tech platform. Gyms reopened; down ~95% inside the window."},
+{n:"Tesla", yr:"2020", x:7.0, r5:-3, h:"Electric-car maker, joining the S&P 500 this month.", m:"Entered the index at $600B+ — more than the next nine automakers combined. The business delivered; the price had already banked it. Roughly index-like."},
+{n:"Moderna", yr:"2021", x:0.4, r5:-56, h:"Biotech company; maker of an mRNA covid vaccine.", m:"Optically one of the cheapest stocks in the index on vaccine profits. Covid revenue was a one-time event; the pipeline couldn't replace it. Down ~95% — cheap on peak earnings is not cheap."},
+{n:"Coinbase", yr:"2021", t:"i", x:6.0, r5:-15, h:"Cryptocurrency exchange, newly public via direct listing.", m:"Listed at ~$100B during peak mania. Survived the winter (unlike FTX), but the entry price still hasn't been forgiven."},
+{n:"GameStop", yr:"2021", x:3.0, r5:-36, h:"Video-game retail chain.", m:"January 2021 — you know the one. The squeeze was real; the business model still wasn't."},
+{n:"Shopify", yr:"2021", x:12, r5:-16, p:1, h:"E-commerce software platform.", m:"E-commerce penetration 'permanently accelerated,' stock up 10x in three years. Penetration mean-reverted. Great company, unforgiving price."},
+{n:"AMD", yr:"2021", x:2.5, r5:-8, p:1, h:"Designer of CPUs and GPUs.", m:"Zen had won and the turnaround was fully celebrated — the 100x was behind it, and even the AI era hasn't outrun the index from that price. Entry point is everything."},
+{n:"Occidental", yr:"2022", x:0.5, r5:-14, p:1, h:"US oil-and-gas producer.", m:"Buffett was buying hand over fist after the oil spike. Crude retreated; even great investors' entries mark cycles sometimes."},
+];
+// ============================== ENGINE ==============================
+const SVGNS = "http://www.w3.org/2000/svg";
+const W=920, H=640, padL=78, padR=30, padT=46, padB=64;
+const plotW = W-padL-padR, plotH = H-padT-padB;
+const LX0 = Math.log2(1/16), LX1 = Math.log2(16); // symmetric: 1x sits dead center
+const Y0 = -70, Y1 = 70;
+const svg = document.getElementById("chart");
+
+const xToPx = x => padL + (Math.log2(x)-LX0)/(LX1-LX0)*plotW;
+const yToPx = y => padT + (Y1-y)/(Y1-Y0)*plotH;
+const pxToX = px => Math.pow(2, LX0 + (px-padL)/plotW*(LX1-LX0));
+const pxToY = py => Y1 - (py-padT)/plotH*(Y1-Y0);
+
+function el(name, attrs, parent){
+  const e = document.createElementNS(SVGNS, name);
+  for(const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent||svg).appendChild(e); return e;
+}
+function txt(x,y,str,attrs,parent){
+  const t = el("text", Object.assign({x,y}, attrs), parent);
+  t.textContent = str; return t;
+}
+
+// ---- static chart ----
+let gHistory, gGuess, gTruth;
+function drawBase(){
+  svg.innerHTML = "";
+  const oneX = xToPx(1), zeroY = yToPx(0);
+  el("rect",{x:padL,y:padT,width:oneX-padL,height:zeroY-padT,fill:"var(--tint-tl)"});
+  el("rect",{x:oneX,y:padT,width:padL+plotW-oneX,height:zeroY-padT,fill:"var(--tint-tr)"});
+  el("rect",{x:padL,y:zeroY,width:oneX-padL,height:padT+plotH-zeroY,fill:"var(--tint-bl)"});
+  el("rect",{x:oneX,y:zeroY,width:padL+plotW-oneX,height:padT+plotH-zeroY,fill:"var(--tint-br)"});
+  for(let y=-60;y<=60;y+=20){
+    const py=yToPx(y);
+    el("line",{x1:padL,x2:padL+plotW,y1:py,y2:py,stroke:"#e3dfd4","stroke-width":1});
+    txt(padL-10,py+4,(y>0?"+":"")+y+"%",{fill:"var(--ink-soft)","font-size":12,"text-anchor":"end","font-family":"Georgia,serif"});
+  }
+  [[0.125,"0.125x"],[0.25,"0.25x"],[0.5,"0.5x"],[1,"1x"],[2,"2x"],[4,"4x"],[8,"8x"]].forEach(([v,lab])=>{
+    const px=xToPx(v);
+    el("line",{x1:px,x2:px,y1:padT,y2:padT+plotH,stroke:"#eeeae0","stroke-width":1});
+    txt(px,padT+plotH+24,lab,{fill:"var(--ink-soft)","font-size":13,"text-anchor":"middle","font-family":"Georgia,serif"});
+  });
+  el("line",{x1:padL,x2:padL+plotW,y1:zeroY,y2:zeroY,stroke:"var(--ink)","stroke-width":1.4});
+  el("line",{x1:oneX,x2:oneX,y1:padT,y2:padT+plotH,stroke:"var(--ink-soft)","stroke-width":1.2,"stroke-dasharray":"5 4"});
+  txt(oneX,padT-10,"market multiple",{fill:"var(--ink-soft)","font-size":12.5,"text-anchor":"middle","font-family":"Georgia,serif","font-style":"italic"});
+  const qStyle={fill:"#9aa5b8","font-size":11,"font-family":"Georgia,serif","font-style":"italic","text-anchor":"middle"};
+  txt((padL+oneX)/2, padT+18, "cheap · beat the market", qStyle);
+  txt((oneX+padL+plotW)/2, padT+18, "expensive · beat the market anyway", qStyle);
+  txt((padL+oneX)/2, padT+plotH-10, "cheap · lagged anyway (value traps)", qStyle);
+  txt((oneX+padL+plotW)/2, padT+plotH-10, "expensive · paid the price", qStyle);
+  txt(padL+plotW/2, H-14, "ENTRY VALUATION vs MARKET AT SAME POINT IN TIME (log scale)", {fill:"var(--ink)","font-size":13,"font-weight":"700","letter-spacing":"2","text-anchor":"middle"});
+  const yt = txt(0,0,"ANNUALIZED EXCESS RETURN vs. S&P 500 — NEXT 5 YEARS, THEN NEXT 10",{fill:"var(--ink)","font-size":12.5,"font-weight":"700","letter-spacing":"1.6","text-anchor":"middle"});
+  yt.setAttribute("transform",`translate(20 ${padT+plotH/2}) rotate(-90)`);
+  gHistory = el("g",{id:"g-history"});
+  gTruth = el("g",{id:"g-truth"});
+  gGuess = el("g",{id:"g-guess"});
+  const hit = el("rect",{x:padL,y:padT,width:plotW,height:plotH,fill:"transparent"});
+  hit.addEventListener("click", onChartClick);
+}
+
+// ---- state ----
+let deck=[], deckPos=0, card=null, locked=false;
+let stage=1, curGuess=null, s1=0, q1=false, guessCount=0;
+let round=1, score=0, streak=0;
+const history=[];
+
+const $ = id => document.getElementById(id);
+const fmtX = x => (x<1? x.toFixed(2).replace(/0$/,"") : (x<10? x.toFixed(1).replace(/\.0$/,"") : Math.round(x)))+"x";
+const fmtR = r => (r>0?"+":"")+Math.round(r)+"%/yr";
+const pinned = r => Math.abs(r)===65 ? " (pinned)" : "";
+
+function buildDeck(){
+  const withCrypto = $("opt-crypto").checked;
+  deck = DATA.filter(d => withCrypto || d.t!=="c");
+  for(let i=deck.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [deck[i],deck[j]]=[deck[j],deck[i]]; }
+  deckPos=0;
+}
+
+function dealCard(){
+  if(deckPos>=deck.length){ showEnd(); return; }
+  card = deck[deckPos++]; curGuess=null; locked=false; stage=1; s1=0; q1=false;
+  gGuess.innerHTML=""; gTruth.innerHTML="";
+  svg.classList.remove("locked");
+  $("card-name").textContent = (card.t==="c"?"◆ ":"")+card.n;
+  $("card-yr").textContent = "entry: "+card.yr + (card.t==="i"? " · IPO-class (day-one close)":"") + (card.t==="b"? " · basket":"") + (card.p? " · 5-yr window still completing*":"");
+  $("card-hint").textContent = card.h;
+  $("card-tag").textContent = card.t==="c" ? "crypto — multiple measured on fees/usage" : "";
+  const two = card.r10!==undefined;
+  $("stage-banner").textContent = two ? "Guess 1 of 2 — the next 5 years" : "One guess — the next 5 years" + (card.p?" (to date)":"");
+  $("readout").innerHTML = "Click the chart: valuation + its 5-year result.";
+  $("btn-lock").disabled = true;
+  $("btn-lock").textContent = "Lock in 5-year guess";
+  $("result-card").classList.remove("show");
+  $("truth-block").style.display="block";
+  $("btn-next").style.display="block";
+  $("prompt-card").style.display="block";
+  $("btn-skip").style.display="block";
+  $("hud-round").textContent = round;
+  $("hud-left").textContent = deck.length-deckPos;
+  drawHistory();
+}
+
+function onChartClick(evt){
+  if(locked || !card) return;
+  const rect = svg.getBoundingClientRect();
+  const cpx = (evt.clientX-rect.left)*W/rect.width;
+  const cpy = (evt.clientY-rect.top)*H/rect.height;
+  const gx = Math.min(16, Math.max(1/16, pxToX(cpx)));
+  const gy = Math.min(Y1, Math.max(Y0, pxToY(cpy)));
+  curGuess = {x:gx, y:gy};
+  drawGuessMarker();
+  $("readout").innerHTML = `Your ${stage===1?"5-yr":"10-yr"} guess: <b>${fmtX(gx)}</b> · <b>${fmtR(gy)}</b>`;
+  $("btn-lock").disabled=false;
+}
+
+function drawGuessMarker(){
+  // redraw only current stage's floating marker (previous stage markers persist in gTruth)
+  gGuess.innerHTML="";
+  const px=xToPx(curGuess.x), py=yToPx(curGuess.y);
+  el("line",{x1:px-9,x2:px+9,y1:py,y2:py,stroke:"var(--ink)","stroke-width":1.6},gGuess);
+  el("line",{x1:px,x2:px,y1:py-9,y2:py+9,stroke:"var(--ink)","stroke-width":1.6},gGuess);
+  el("circle",{cx:px,cy:py,r:6,fill:"none",stroke:"var(--ink)","stroke-width":1.6},gGuess);
+  txt(px+11,py-8,(stage===1?"G5":"G10"),{fill:"var(--ink-soft)","font-size":10.5,"font-weight":"700"},gGuess);
+}
+
+function quadrant(x,y){ return (x>=1?"R":"L")+(y>=0?"T":"B"); }
+function accuracy(gx,gy,tx,ty){
+  const dx=(Math.log2(gx)-Math.log2(tx))/(LX1-LX0);
+  const dy=(gy-ty)/(Y1-Y0);
+  return Math.max(0, 100-Math.round(Math.hypot(dx,dy)*300));
+}
+
+function revealPoint(r, lab, big){
+  const tx=xToPx(card.x), ty=yToPx(r);
+  const gx=xToPx(curGuess.x), gy=yToPx(curGuess.y);
+  el("line",{x1:gx,y1:gy,x2:tx,y2:ty,stroke:"var(--red)","stroke-width":1.3,"stroke-dasharray":"4 4",opacity:.8},gTruth);
+  el("circle",{cx:tx,cy:ty,r:big?7:5.5,fill:big?"var(--accent)":"#fff",stroke:"var(--ink)","stroke-width":1.6,class:"pulse"},gTruth);
+  const anchorEnd = tx>padL+plotW-150;
+  txt(tx+(anchorEnd?-10:10), ty+4, lab, {fill:"var(--ink)","font-size":11.5,"font-weight":"700","text-anchor":anchorEnd?"end":"start"},gTruth);
+  // freeze the guess marker into the truth layer
+  while(gGuess.firstChild) gTruth.appendChild(gGuess.firstChild);
+}
+
+function lockGuess(){
+  if(!curGuess || locked) return;
+  const two = card.r10!==undefined;
+  if(stage===1){
+    s1 = accuracy(curGuess.x,curGuess.y,card.x,card.r5);
+    q1 = quadrant(curGuess.x,curGuess.y)===quadrant(card.x,card.r5);
+    guessCount++;
+    revealPoint(card.r5, "5y: "+fmtR(card.r5), !two);
+    if(two){
+      // interim: show 5y answer, prompt 10y guess
+      stage=2; curGuess=null;
+      $("stage-banner").textContent = "Guess 2 of 2 — the next 10 years";
+      $("readout").innerHTML = "Now click again: the 10-year result.";
+      $("btn-lock").disabled=true;
+      $("btn-lock").textContent = "Lock in 10-year guess";
+      $("score-line").innerHTML = `5-yr guess: <b class="${s1>=80?'score-good':(s1>=45?'score-mid':'score-bad')}">+${s1}</b> <span style="color:var(--ink-soft)">/ 100</span>`;
+      $("quad-line").innerHTML = `Actual 5-yr: <b>${fmtR(card.r5)}</b>${pinned(card.r5)} — same valuation, five more years: where does it land?`;
+      $("truth-block").style.display="none";
+      $("btn-next").style.display="none";
+      $("result-card").classList.add("show");
+      $("btn-skip").style.display="none";
+    } else {
+      finalize([["5-yr"+(card.p?" (to date)":""), s1, card.r5]], q1);
+    }
+  } else {
+    const s2 = accuracy(curGuess.x,curGuess.y,card.x,card.r10);
+    const q2 = quadrant(curGuess.x,curGuess.y)===quadrant(card.x,card.r10);
+    guessCount++;
+    revealPoint(card.r10, "10y: "+fmtR(card.r10), true);
+    finalize([["5-yr", s1, card.r5],["10-yr", s2, card.r10]], q1&&q2);
+  }
+}
+
+function finalize(stages, allQuadsRight){
+  locked=true; svg.classList.add("locked");
+  const total = stages.reduce((a,s)=>a+s[1],0);
+  score += total; streak = allQuadsRight? streak+1 : 0;
+  $("hud-score").textContent=score; $("hud-streak").textContent=streak;
+  const per = total/stages.length;
+  const cls = per>=80?"score-good":(per>=45?"score-mid":"score-bad");
+  $("score-line").innerHTML = stages.map(s=>`${s[0]}: <b class="${cls}">+${s[1]}</b>`).join(" &nbsp;·&nbsp; ") + ` <span style="color:var(--ink-soft)">(${total} pts)</span>`;
+  $("quad-line").innerHTML = allQuadsRight
+    ? `<span class="score-good">✓ Right quadrant${stages.length>1?" on both":""}.</span> Quadrant streak: ${streak}`
+    : `<span class="score-bad">✗ Quadrant missed.</span> Streak reset.`;
+  $("truth-note").textContent = card.m;
+  $("truth-actual").innerHTML = `Actual: <b>${fmtX(card.x)}</b> the market's multiple · ` + stages.map(s=>`${s[0]}: <b>${fmtR(s[2])}</b>${pinned(s[2])}`).join(" · ");
+  history.push({x:card.x,y:stages[stages.length-1][2]});
+  round++;
+  $("truth-block").style.display="block";
+  $("btn-next").style.display="block";
+  $("btn-lock").disabled=true;
+  $("btn-skip").style.display="none";
+  $("result-card").classList.add("show");
+}
+
+function drawHistory(){
+  gHistory.innerHTML="";
+  if(!$("opt-history").checked) return;
+  history.forEach(h=>{
+    el("circle",{cx:xToPx(h.x),cy:yToPx(h.y),r:3.5,fill:"var(--ink)",opacity:.22},gHistory);
+  });
+}
+
+function showEnd(){
+  $("prompt-card").style.display="none";
+  $("result-card").classList.remove("show");
+  $("btn-skip").style.display="none";
+  const avg = guessCount? Math.round(score/guessCount):0;
+  let verdict = "You clicked. That's a start.";
+  if(avg>=85) verdict="Elite. You may already run a concentrated book.";
+  else if(avg>=65) verdict="Sharp — you have a feel for when the premium is earned.";
+  else if(avg>=45) verdict="Solid. The value traps got you a few times, didn't they.";
+  else if(avg>=25) verdict="The dispersion around the trendline claimed another victim.";
+  $("end-summary").innerHTML = `${round-1} rounds · ${guessCount} guesses · <b>${score}</b> points · ${avg} avg per guess.<br><br>${verdict}<br><br><span style="font-family:Georgia,serif;font-style:italic;">the slope is real; the dispersion around it is the story.</span>`;
+  $("end-card").classList.add("show");
+}
+
+function restart(){
+  round=1; score=0; streak=0; guessCount=0; history.length=0;
+  $("hud-score").textContent=0; $("hud-streak").textContent=0;
+  $("end-card").classList.remove("show");
+  buildDeck(); dealCard();
+}
+
+$("btn-lock").addEventListener("click", lockGuess);
+$("btn-next").addEventListener("click", dealCard);
+$("btn-skip").addEventListener("click", ()=>{ dealCard(); });
+$("btn-restart").addEventListener("click", restart);
+$("opt-crypto").addEventListener("change", ()=>{ /* applies on next shuffle */ });
+$("opt-history").addEventListener("change", drawHistory);
+
+drawBase();
+buildDeck();
+dealCard();
+</script>
+</body>
+</html>
