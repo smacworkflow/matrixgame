@@ -5,52 +5,65 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Matrix — Guess the Entry</title>
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=Geist:wght@500;600;700&family=Geist+Mono:wght@400;500;700&display=swap');
   :root{
-    --bg:#faf8f2; --panel:#ffffff; --ink:#1b2a4a; --ink-soft:#5a6a8a; --line:#d8d4c8;
-    --accent:#d98e2b; --accent-soft:#f3dbb4; --red:#b5455a; --green:#3d7a52;
-    --tint-tl:#eef1f4; --tint-tr:#faf3e4; --tint-bl:#f7eef0; --tint-br:#eef1f6;
+    --bg:#0a0a0a; --panel:#101010; --ink:#f2f2f2; --ink-soft:rgba(255,255,255,.55);
+    --ink-faint:rgba(255,255,255,.35); --line:rgba(255,255,255,.14);
+    --accent:#78e772; --accent-soft:rgba(120,231,114,.12); --red:#ff7a7a; --green:#78e772;
+    --tint-tl:rgba(255,255,255,.030); --tint-tr:rgba(120,231,114,.055);
+    --tint-bl:rgba(255,122,122,.045); --tint-br:rgba(255,255,255,.015);
+    --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+    --sans:"Geist",ui-sans-serif,system-ui,sans-serif;
   }
   *{box-sizing:border-box; margin:0; padding:0;}
-  body{background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; padding:22px 26px 40px;}
-  .title{font-weight:800; letter-spacing:.22em; font-size:20px; text-transform:uppercase;}
-  .title-bar{width:64px;height:4px;background:var(--accent);margin:6px 0 8px;}
-  .subtitle{font-family:Georgia,serif; font-style:italic; color:var(--ink-soft); font-size:14.5px; max-width:980px; line-height:1.55;}
-  .subtitle b{color:var(--ink); font-style:normal; font-family:system-ui,sans-serif; font-size:13px;}
-  .hud{display:flex; gap:26px; align-items:baseline; margin:16px 0 4px; flex-wrap:wrap;}
-  .hud .stat{font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft);}
-  .hud .stat b{color:var(--ink); font-size:17px; letter-spacing:0; margin-left:6px;}
-  .hud .toggle{margin-left:auto; font-size:12.5px; color:var(--ink-soft); display:flex; gap:14px; align-items:center;}
+  body{background:var(--bg); color:var(--ink); font-family:var(--mono); padding:22px 26px 40px;}
+  ::selection{background:var(--accent); color:#0a0a0a;}
+  .title{font-family:var(--mono); font-weight:700; letter-spacing:.28em; font-size:18px; text-transform:uppercase;}
+  .title .fig{color:var(--ink-faint); font-weight:400; letter-spacing:.18em; font-size:12px; margin-right:14px;}
+  .title-bar{width:64px;height:3px;background:var(--accent);margin:8px 0 10px;}
+  .subtitle{color:var(--ink-soft); font-size:12.5px; max-width:980px; line-height:1.7;}
+  .subtitle b{color:var(--ink); font-size:12.5px; text-transform:uppercase; letter-spacing:.06em;}
+  .hud{display:flex; gap:14px; align-items:center; margin:18px 0 6px; flex-wrap:wrap;}
+  .hud .stat{font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft);
+    border:1px solid var(--line); padding:7px 12px; background:var(--panel);}
+  .hud .stat b{color:var(--ink); font-size:13px; letter-spacing:0; margin-left:10px;}
+  .hud .toggle{margin-left:auto; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft); display:flex; gap:16px; align-items:center;}
   .hud label{cursor:pointer; user-select:none;}
-  .wrap{display:flex; gap:22px; align-items:flex-start; margin-top:10px;}
-  .chart-box{flex:1 1 640px; min-width:520px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 8px 4px; box-shadow:0 1px 4px rgba(27,42,74,.06);}
+  .hud input[type=checkbox]{accent-color:var(--accent);}
+  .wrap{display:flex; gap:18px; align-items:flex-start; margin-top:12px;}
+  .chart-box{flex:1 1 640px; min-width:520px; background:var(--panel); border:1px solid var(--line); padding:10px 8px 4px;}
   svg{display:block; width:100%; height:auto; cursor:crosshair;}
   svg.locked{cursor:default;}
   .side{flex:0 0 330px; display:flex; flex-direction:column; gap:14px;}
-  .card{background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:18px; box-shadow:0 1px 4px rgba(27,42,74,.06);}
-  .card .kicker{font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--accent); font-weight:700;}
-  .card h2{font-size:24px; margin:6px 0 2px; letter-spacing:.01em;}
-  .card .yr{font-family:Georgia,serif; font-style:italic; color:var(--ink-soft); font-size:15px;}
-  .card .hint{margin-top:10px; font-size:14px; line-height:1.5; color:var(--ink);}
-  .card .tagline{margin-top:8px; font-size:11.5px; color:var(--ink-soft);}
-  .stage-banner{margin-top:12px; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink); background:var(--accent-soft); border-radius:5px; padding:7px 10px;}
-  .guess-readout{font-size:13px; color:var(--ink-soft); min-height:20px; margin-top:10px;}
+  .card{background:var(--panel); border:1px solid var(--line); padding:18px;}
+  .card .kicker{font-size:10.5px; letter-spacing:.22em; text-transform:uppercase; color:var(--accent); font-weight:500;}
+  .card h2{font-family:var(--sans); font-size:23px; font-weight:600; margin:8px 0 2px; letter-spacing:.01em;}
+  .card .yr{color:var(--ink-soft); font-size:12px; text-transform:uppercase; letter-spacing:.08em;}
+  .card .hint{margin-top:12px; font-size:12.5px; line-height:1.65; color:var(--ink);}
+  .card .tagline{margin-top:8px; font-size:11px; color:var(--ink-soft);}
+  .stage-banner{margin-top:14px; font-size:11px; font-weight:500; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--accent); background:var(--accent-soft); border:1px solid rgba(120,231,114,.35); padding:8px 10px;}
+  .stage-banner::before{content:"$ "; opacity:.7;}
+  .guess-readout{font-size:12px; color:var(--ink-soft); min-height:20px; margin-top:10px;}
   .guess-readout b{color:var(--ink);}
-  button{font-family:inherit; font-size:14px; font-weight:700; letter-spacing:.05em; padding:11px 18px; border-radius:6px; border:none; cursor:pointer; width:100%;}
-  .btn-primary{background:var(--ink); color:#fff; margin-top:10px;}
-  .btn-primary:disabled{background:#b8bfcc; cursor:not-allowed;}
-  .btn-primary:hover:not(:disabled){background:#2a3d63;}
+  button{font-family:var(--mono); font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+    padding:12px 18px; border-radius:0; border:none; cursor:pointer; width:100%;}
+  .btn-primary{background:var(--ink); color:#0a0a0a; margin-top:12px;}
+  .btn-primary::after{content:" \203A";}
+  .btn-primary:disabled{background:rgba(255,255,255,.18); color:rgba(0,0,0,.6); cursor:not-allowed;}
+  .btn-primary:hover:not(:disabled){background:#fff;}
   .btn-ghost{background:transparent; color:var(--ink-soft); border:1px solid var(--line); margin-top:8px;}
-  .btn-ghost:hover{color:var(--ink);}
+  .btn-ghost:hover{color:var(--ink); border-color:rgba(255,255,255,.35);}
   .result{display:none;}
   .result.show{display:block;}
-  .score-line{font-size:15px; margin-bottom:6px;}
-  .score-line b{font-size:20px;}
-  .score-good{color:var(--green);} .score-bad{color:var(--red);} .score-mid{color:var(--accent);}
-  .truth-note{font-size:13.5px; line-height:1.5; color:var(--ink); border-top:1px solid var(--line); margin-top:10px; padding-top:10px;}
-  .truth-note .actual{font-size:12.5px; color:var(--ink-soft); margin-top:6px;}
-  .foot{margin-top:16px; font-family:Georgia,serif; font-style:italic; font-size:12px; color:var(--ink-soft); line-height:1.6; max-width:1100px;}
+  .score-line{font-size:13px; margin-bottom:6px;}
+  .score-line b{font-size:18px;}
+  .score-good{color:var(--green);} .score-bad{color:var(--red);} .score-mid{color:#e7d572;}
+  .truth-note{font-size:12.5px; line-height:1.65; color:var(--ink); border-top:1px solid var(--line); margin-top:10px; padding-top:10px;}
+  .truth-note .actual{font-size:11.5px; color:var(--ink-soft); margin-top:8px;}
+  .foot{margin-top:18px; font-size:10.5px; color:var(--ink-faint); line-height:1.7; max-width:1100px; letter-spacing:.02em;}
   .endcard h2{margin-bottom:8px;}
-  .endcard p{font-size:14px; line-height:1.55; color:var(--ink-soft);}
+  .endcard p{font-size:12.5px; line-height:1.65; color:var(--ink-soft);}
   @media (max-width:900px){ .wrap{flex-direction:column;} .chart-box{min-width:0; width:100%;} .side{flex:1 1 auto; width:100%;} }
   .pulse{animation:pulse 1.2s ease-out;}
   @keyframes pulse{0%{r:26; opacity:0;} 60%{opacity:.9;} 100%{r:7; opacity:1;}}
@@ -58,7 +71,7 @@
 </head>
 <body>
 
-<div class="title">The Matrix, Unpopulated</div>
+<div class="title"><span class="fig">FIG.1</span>The Matrix, Unpopulated</div>
 <div class="title-bar"></div>
 <div class="subtitle">a guessing game · you're shown a company at a moment in time, and you guess where it landed — twice.
 <br><b>x-axis</b> — the company's valuation multiple at that time, divided by the S&amp;P 500's multiple <i>at that same time</i>. Example: a stock at 40x forward earnings while the S&amp;P 500 trades at 20x plots at <b>2x</b>; a stock at 10x against the same 20x market plots at <b>0.5x</b>. The dashed 1x line = priced exactly like the market of its day.
@@ -326,18 +339,18 @@ function drawBase(){
   el("rect",{x:oneX,y:zeroY,width:padL+plotW-oneX,height:padT+plotH-zeroY,fill:"var(--tint-br)"});
   for(let y=-60;y<=60;y+=20){
     const py=yToPx(y);
-    el("line",{x1:padL,x2:padL+plotW,y1:py,y2:py,stroke:"#e3dfd4","stroke-width":1});
-    txt(padL-10,py+4,(y>0?"+":"")+y+"%",{fill:"var(--ink-soft)","font-size":12,"text-anchor":"end","font-family":"Georgia,serif"});
+    el("line",{x1:padL,x2:padL+plotW,y1:py,y2:py,stroke:"rgba(255,255,255,.08)","stroke-width":1});
+    txt(padL-10,py+4,(y>0?"+":"")+y+"%",{fill:"var(--ink-soft)","font-size":12,"text-anchor":"end","font-family":"Geist Mono,monospace"});
   }
   [[0.125,"0.125x"],[0.25,"0.25x"],[0.5,"0.5x"],[1,"1x"],[2,"2x"],[4,"4x"],[8,"8x"]].forEach(([v,lab])=>{
     const px=xToPx(v);
-    el("line",{x1:px,x2:px,y1:padT,y2:padT+plotH,stroke:"#eeeae0","stroke-width":1});
-    txt(px,padT+plotH+24,lab,{fill:"var(--ink-soft)","font-size":13,"text-anchor":"middle","font-family":"Georgia,serif"});
+    el("line",{x1:px,x2:px,y1:padT,y2:padT+plotH,stroke:"rgba(255,255,255,.05)","stroke-width":1});
+    txt(px,padT+plotH+24,lab,{fill:"var(--ink-soft)","font-size":13,"text-anchor":"middle","font-family":"Geist Mono,monospace"});
   });
   el("line",{x1:padL,x2:padL+plotW,y1:zeroY,y2:zeroY,stroke:"var(--ink)","stroke-width":1.4});
   el("line",{x1:oneX,x2:oneX,y1:padT,y2:padT+plotH,stroke:"var(--ink-soft)","stroke-width":1.2,"stroke-dasharray":"5 4"});
-  txt(oneX,padT-10,"market multiple",{fill:"var(--ink-soft)","font-size":12.5,"text-anchor":"middle","font-family":"Georgia,serif","font-style":"italic"});
-  const qStyle={fill:"#9aa5b8","font-size":11,"font-family":"Georgia,serif","font-style":"italic","text-anchor":"middle"};
+  txt(oneX,padT-10,"market multiple",{fill:"var(--ink-soft)","font-size":12.5,"text-anchor":"middle","font-family":"Geist Mono,monospace"});
+  const qStyle={fill:"rgba(255,255,255,.30)","font-size":10.5,"font-family":"Geist Mono,monospace","text-anchor":"middle","letter-spacing":"1"};
   txt((padL+oneX)/2, padT+18, "cheap · beat the market", qStyle);
   txt((oneX+padL+plotW)/2, padT+18, "expensive · beat the market anyway", qStyle);
   txt((padL+oneX)/2, padT+plotH-10, "cheap · lagged anyway (value traps)", qStyle);
@@ -428,7 +441,7 @@ function revealPoint(r, lab, big){
   const tx=xToPx(card.x), ty=yToPx(r);
   const gx=xToPx(curGuess.x), gy=yToPx(curGuess.y);
   el("line",{x1:gx,y1:gy,x2:tx,y2:ty,stroke:"var(--red)","stroke-width":1.3,"stroke-dasharray":"4 4",opacity:.8},gTruth);
-  el("circle",{cx:tx,cy:ty,r:big?7:5.5,fill:big?"var(--accent)":"#fff",stroke:"var(--ink)","stroke-width":1.6,class:"pulse"},gTruth);
+  el("circle",{cx:tx,cy:ty,r:big?7:5.5,fill:big?"var(--accent)":"#0a0a0a",stroke:"var(--ink)","stroke-width":1.6,class:"pulse"},gTruth);
   const anchorEnd = tx>padL+plotW-150;
   txt(tx+(anchorEnd?-10:10), ty+4, lab, {fill:"var(--ink)","font-size":11.5,"font-weight":"700","text-anchor":anchorEnd?"end":"start"},gTruth);
   // freeze the guess marker into the truth layer
@@ -508,7 +521,7 @@ function showEnd(){
   else if(avg>=65) verdict="Sharp — you have a feel for when the premium is earned.";
   else if(avg>=45) verdict="Solid. The value traps got you a few times, didn't they.";
   else if(avg>=25) verdict="The dispersion around the trendline claimed another victim.";
-  $("end-summary").innerHTML = `${round-1} rounds · ${guessCount} guesses · <b>${score}</b> points · ${avg} avg per guess.<br><br>${verdict}<br><br><span style="font-family:Georgia,serif;font-style:italic;">the slope is real; the dispersion around it is the story.</span>`;
+  $("end-summary").innerHTML = `${round-1} rounds · ${guessCount} guesses · <b>${score}</b> points · ${avg} avg per guess.<br><br>${verdict}<br><br><span style="letter-spacing:.05em;">the slope is real; the dispersion around it is the story.</span>`;
   $("end-card").classList.add("show");
 }
 
