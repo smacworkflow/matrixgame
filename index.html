@@ -563,15 +563,15 @@ dealCard();
 
   // slow-drifting glow fields (very dim)
   const blobs = [
-    {hue:[120,231,114], a:0.14, r:0.50, cx:0.18, cy:0.22, sx:0.30, sy:0.20, px:0.00016, py:0.00011, ph:0.0},
-    {hue:[ 90,200,255], a:0.10, r:0.55, cx:0.85, cy:0.78, sx:0.26, sy:0.22, px:0.00012, py:0.00019, ph:2.1},
-    {hue:[120,231,114], a:0.11, r:0.42, cx:0.60, cy:0.10, sx:0.32, sy:0.14, px:0.00009, py:0.00014, ph:4.2},
-    {hue:[255,255,255], a:0.08, r:0.60, cx:0.40, cy:0.90, sx:0.24, sy:0.16, px:0.00007, py:0.00010, ph:1.3},
+    {hue:[120,231,114], a:0.19, r:0.50, cx:0.18, cy:0.22, sx:0.30, sy:0.20, px:0.00030, py:0.00022, pu:0.00150, ph:0.0},
+    {hue:[ 90,200,255], a:0.14, r:0.55, cx:0.85, cy:0.78, sx:0.26, sy:0.22, px:0.00024, py:0.00034, pu:0.00100, ph:2.1},
+    {hue:[120,231,114], a:0.15, r:0.42, cx:0.60, cy:0.10, sx:0.32, sy:0.14, px:0.00020, py:0.00028, pu:0.00126, ph:4.2},
+    {hue:[255,255,255], a:0.09, r:0.60, cx:0.40, cy:0.90, sx:0.24, sy:0.16, px:0.00016, py:0.00021, pu:0.00084, ph:1.3},
   ];
   // sparse dust motes
   const motes = Array.from({length:60},()=>({
     x:Math.random(), y:Math.random(), s:Math.random()*1.4+0.4,
-    vy:(Math.random()*0.012+0.004)/100, tw:Math.random()*6.28, tws:Math.random()*0.002+0.0006
+    vy:(Math.random()*0.012+0.004)/100, tw:Math.random()*6.28, tws:Math.random()*0.004+0.0015
   }));
 
   function frame(t){
@@ -580,8 +580,9 @@ dealCard();
       const x = (b.cx + Math.sin(t*b.px + b.ph)*b.sx) * W;
       const y = (b.cy + Math.cos(t*b.py + b.ph)*b.sy) * H;
       const R = b.r * Math.max(W,H);
+      const pulse = 0.55 + 0.45*Math.sin(t*b.pu + b.ph*2.7);
       const g = ctx.createRadialGradient(x,y,0,x,y,R);
-      g.addColorStop(0, `rgba(${b.hue[0]},${b.hue[1]},${b.hue[2]},${b.a})`);
+      g.addColorStop(0, `rgba(${b.hue[0]},${b.hue[1]},${b.hue[2]},${(b.a*pulse).toFixed(3)})`);
       g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g;
       ctx.fillRect(0,0,W,H);
